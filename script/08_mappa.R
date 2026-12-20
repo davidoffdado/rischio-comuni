@@ -11,6 +11,11 @@ com <- com |> transmute(id = as.integer(PRO_COM), reg = as.integer(COD_REG), sig
 com <- ms_simplify(com, keep = 0.14, keep_shapes = TRUE)
 reg <- ms_dissolve(com, field = "reg")
 d <- read.csv("dati/alluvioni_reddito_comuni.csv", fileEncoding = "UTF-8")
+# stessi quinti di popolazione per reddito medio degli script 06 e 07
+d <- d |> arrange(reddito_medio) |> mutate(quinto = pmin(5, 1 + floor(5 * (cumsum(pop_res011) - pop_res011 / 2) / sum(pop_res011))))
+fasce <- d |> group_by(quinto) |> summarise(da = min(reddito_medio), a = max(reddito_medio),
+  pa = round(100 * sum(pop_idr_p2) / sum(pop_res011), 1), pf = round(100 * sum(popfr_p3p4) / sum(pop_res021), 1))
+print(as.data.frame(fasce))
 stopifnot(all(com$id %in% d$pro_com_2026), !anyNA(com$sigla))
 
 x0 <- floor(st_bbox(com)[["xmin"]] / 100); y1 <- ceiling(st_bbox(com)[["ymax"]] / 100)
@@ -27,8 +32,8 @@ i <- match(com$id, d$pro_com_2026)
 out <- list(
   w = ceiling(st_bbox(com)[["xmax"]] / 100) - x0, h = y1 - floor(st_bbox(com)[["ymin"]] / 100),
   comuni = lapply(seq_len(nrow(com)), function(k) { r <- d[i[k], ]
-    list(n = r$comune_2026, p = com$sigla[k], y = r$reddito_medio,
+    list(n = r$comune_2026, p = com$sigla[k], y = r$reddito_medio, q = r$quinto,
          a = c(round(r$q_p2, 2), r$pop_idr_p2), f = c(round(r$q_fr, 2), r$popfr_p3p4), g = anelli(st_geometry(com)[[k]])) }),
-  regioni = lapply(st_geometry(reg), anelli))
+  fasce = fasce, regioni = lapply(st_geometry(reg), anelli))
 write(toJSON(out, auto_unbox = TRUE, digits = 4), "docs/mappa.json")
 cat("comuni:", length(out$comuni), " KB:", round(file.size("docs/mappa.json") / 1024), "\n")

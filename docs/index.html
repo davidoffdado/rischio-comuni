@@ -8,6 +8,7 @@
 <style>
   :root { color-scheme:light; --ink:#333; --ink2:#666; }
   * { box-sizing:border-box; }
+  html { overflow-y:scroll; }
   body { margin:0; background:#fff; color:var(--ink); font:14px/1.4 Roboto,Arial,Helvetica,sans-serif; }
   main { max-width:620px; margin:0 auto; padding:20px 16px; }
   h1 { font-size:21px; line-height:1.25; margin:0 0 6px; color:#111; }
@@ -18,8 +19,11 @@
   fieldset span { display:block; padding:6px 14px; border:1px solid #bbb; cursor:pointer; }
   fieldset label + label span { border-left:0; }
   fieldset input:checked + span { background:#333; border-color:#333; color:#fff; }
-  fieldset input:focus-visible + span, #cerca:focus-visible, button:focus-visible { outline:2px solid #111; outline-offset:2px; }
+  fieldset input:focus-visible + span, #cerca:focus-visible, select:focus-visible, button:focus-visible { outline:2px solid #111; outline-offset:2px; }
   #cerca { flex:1; min-width:170px; font:inherit; color:#111; border:1px solid #bbb; border-radius:0; padding:6px 8px; }
+  .filtro { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-bottom:12px; }
+  select { font:inherit; color:#111; background:#fff; border:1px solid #bbb; border-radius:0; padding:6px 8px; cursor:pointer; }
+  #gruppo { margin:0; flex-basis:100%; min-height:1.4em; }
   .legenda { display:flex; max-width:420px; font-size:12px; color:var(--ink2); }
   .legenda div { flex:1; } .legenda i { display:block; height:10px; margin:0 1px 3px 0; }
   .mappa { position:relative; margin-top:8px; }
@@ -44,6 +48,8 @@
     <input id="cerca" list="elenco" placeholder="Cerca un comune" aria-label="Cerca un comune" autocomplete="off">
     <datalist id="elenco"></datalist>
   </div>
+  <div class="filtro"><label for="fascia">Reddito medio del comune</label><select id="fascia"><option value="0">tutti</option></select>
+    <p id="gruppo" aria-live="polite"></p></div>
   <div class="legenda" id="legenda"></div>
   <div class="mappa">
     <canvas id="c" role="img" aria-label="Mappa dei comuni italiani per quota di residenti in zone a rischio. Con la ricerca si leggono i valori di ogni comune."></canvas>
@@ -52,6 +58,7 @@
   </div>
   <div class="pie">
     <p id="nota"></p>
+    <p>Ogni fascia di reddito raccoglie circa un quinto della popolazione. Reddito medio per contribuente, 2024.</p>
     <p>I criteri con cui sono tracciate le zone a rischio cambiano da un territorio all'altro.</p>
     <p>Grafico: David Ruffini - Fonte: elaborazione su dati Ispra, Mef e Istat</p>
   </div>
@@ -61,16 +68,16 @@ const $ = s => document.querySelector(s), cv = $('#c'), ctx = cv.getContext('2d'
 const R = {
   a: { desc:'Residenti in zone dove un\'alluvione è attesa in media ogni 100-200 anni, in % della popolazione del comune',
        nota:'Dati 2020, popolazione 2011. Per il Trentino-Alto Adige esiste un solo scenario di pericolo.',
-       col:['#efefec','#d3e5f7','#9cc5ee','#5b9fe0','#2569b0','#103a6b'] },
+       col:['#e6e6e2','#d3e5f7','#9cc5ee','#5b9fe0','#2569b0','#103a6b'] },
   f: { desc:'Residenti in zone a pericolo di frana elevato o molto elevato, in % della popolazione del comune',
        nota:'Dati 2024, popolazione 2021.',
-       col:['#efefec','#fbe0cd','#f5b58a','#e5803f','#b0521a','#6b2c08'] }
+       col:['#e6e6e2','#fbe0cd','#f5b58a','#e5803f','#b0521a','#6b2c08'] }
 };
 const CLASSI = ['nessuno','<1%','1-5%','5-20%','20-50%','oltre 50%'];
 const classe = ([q, n]) => n === 0 ? 0 : q < 1 ? 1 : q < 5 ? 2 : q < 20 ? 3 : q < 50 ? 4 : 5;
 const num = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.');
 const perc = ([q, n]) => n > 0 && q < 0.1 ? 'meno dello 0,1%' : q.toFixed(1).replace('.', ',') + '%';
-let D, tipo = 'a', scelto = null, z = 1, ox = 0, oy = 0, W = 0, H = 0, k = 1, attesa = 0;
+let D, tipo = 'a', fascia = 0, scelto = null, z = 1, ox = 0, oy = 0, W = 0, H = 0, k = 1, attesa = 0;
 
 // anelli codificati come primo punto + differenze
 function percorso(anelli, box) {
@@ -88,7 +95,7 @@ function percorso(anelli, box) {
 }
 const ridisegna = () => { if (!attesa) attesa = requestAnimationFrame(disegna); };
 function disegna() {
-  attesa = 0;
+  cancelAnimationFrame(attesa); attesa = 0;
   const dpr = window.devicePixelRatio || 1, s = k * z;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
@@ -96,9 +103,9 @@ function disegna() {
   const x0 = -ox / s, y0 = -oy / s, x1 = x0 + W / s, y1 = y0 + H / s;
   for (const c of D.comuni) {
     if (c.b[2] < x0 || c.b[0] > x1 || c.b[3] < y0 || c.b[1] > y1) continue;
-    const col = R[tipo].col[classe(c[tipo])];
+    const spento = fascia && c.q !== fascia, col = spento ? '#fff' : R[tipo].col[classe(c[tipo])];
     ctx.fillStyle = col; ctx.fill(c.path, 'evenodd');
-    ctx.strokeStyle = z > 3 ? '#fff' : col; ctx.lineWidth = .5 / s; ctx.stroke(c.path); // stesso colore: niente fessure bianche
+    ctx.strokeStyle = z > 3 ? (spento ? '#eee' : '#fff') : col; ctx.lineWidth = .5 / s; ctx.stroke(c.path); // stesso colore: niente fessure bianche
   }
   ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = .6 / s; for (const r of D.reg) ctx.stroke(r);
   if (scelto) { ctx.strokeStyle = '#111'; ctx.lineWidth = 2 / s; ctx.stroke(scelto.path); }
@@ -135,13 +142,15 @@ function scrivi() {
 function aggiorna() {
   $('#desc').textContent = R[tipo].desc; $('#nota').textContent = R[tipo].nota;
   $('#legenda').innerHTML = CLASSI.map((t, i) => `<div><i style="background:${R[tipo].col[i]}"></i>${t.replace("<", "&lt;")}</div>`).join('');
+  const g = D.fasce[fascia - 1];
+  $('#gruppo').textContent = g ? `In questi comuni vive in zone a rischio il ${String(tipo === 'a' ? g.pa : g.pf).replace('.', ',')}% dei residenti` : '';
   scrivi(); ridisegna();
 }
 function misura() {
   const w = cv.parentNode.clientWidth; if (w === W) return;
   const r = W ? w / W : 1; W = w; k = W / D.w; H = D.h * k; ox *= r; oy *= r;
   const dpr = window.devicePixelRatio || 1;
-  cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; limita(); posiziona(); ridisegna();
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; limita(); posiziona(); disegna(); // subito: cambiare misura svuota il canvas
 }
 
 // mouse: passaggio e trascinamento; dito: tocco, e due dita per lo zoom
@@ -168,10 +177,12 @@ cv.addEventListener('wheel', e => { if (!D || !(e.ctrlKey || z > 1)) return; e.p
 cv.addEventListener('dblclick', e => D && zooma(2, ...punto(e)));
 document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => D && zooma(+b.dataset.z));
 document.querySelectorAll('[name=r]').forEach(i => i.onchange = () => { tipo = i.value; if (D) aggiorna(); });
+$('#fascia').onchange = e => { fascia = +e.target.value; if (D) aggiorna(); };
 $('#cerca').addEventListener('input', e => {
   const t = e.target.value.trim().toLowerCase(), c = D && D.comuni.find(c => `${c.n} (${c.p})`.toLowerCase() === t);
   if (!c) return;
   z = 8; const s = k * z; ox = W / 2 - (c.b[0] + c.b[2]) / 2 * s; oy = H / 2 - (c.b[1] + c.b[3]) / 2 * s;
+  if (fascia && c.q !== fascia) { fascia = 0; $('#fascia').value = 0; aggiorna(); } // il comune cercato deve vedersi
   limita(); scelto = null; scegli(c); e.target.blur();
 });
 
@@ -179,7 +190,9 @@ fetch('mappa.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d =
   for (const c of d.comuni) { c.b = [1e9, 1e9, -1e9, -1e9]; c.path = percorso(c.g, c.b); delete c.g; }
   d.reg = d.regioni.map(g => percorso(g)); D = d;
   $('#elenco').append(...d.comuni.map(c => new Option(`${c.n} (${c.p})`)).sort((a, b) => a.value.localeCompare(b.value, 'it')));
-  document.querySelector(`[value=${new URLSearchParams(location.search).get('r') === 'f' ? 'f' : 'a'}]`).checked = true;
+  const F = d.fasce, soglia = i => num(F[i].da);
+  $('#fascia').append(...F.map((g, i) => new Option(i === 0 ? `i più bassi, sotto ${soglia(1)} €` : i === 4 ? `i più alti, da ${soglia(4)} €` : `da ${soglia(i)} a ${num(F[i].a)} €`, i + 1)));
+  document.querySelector(`[name=r][value=${new URLSearchParams(location.search).get('r') === 'f' ? 'f' : 'a'}]`).checked = true;
   tipo = document.querySelector('[name=r]:checked').value;
   new ResizeObserver(misura).observe(cv.parentNode); misura(); aggiorna();
 }).catch(() => { $('#desc').textContent = 'Non riesco a caricare i dati. Prova a ricaricare la pagina.'; });
