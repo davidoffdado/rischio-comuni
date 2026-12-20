@@ -1,0 +1,34 @@
+# 08_mappa.R
+# Prepara docs/mappa.json per la mappa interattiva (docs/index.html).
+# Confini ISTAT 2026 semplificati, coordinate UTM 32N intere in unita' di 100 m.
+# Uso: Rscript script/08_mappa.R  (dalla cartella rischio_comuni)
+suppressPackageStartupMessages({ library(sf); library(dplyr); library(rmapshaper); library(jsonlite) })
+base <- "dati_grezzi/istat/confini/2026/"
+com <- st_read(paste0(base, "Com01012026_g/Com01012026_g_WGS84.shp"), quiet = TRUE)
+prov <- st_read(paste0(base, "ProvCM01012026_g/ProvCM01012026_g_WGS84.shp"), quiet = TRUE) |> st_drop_geometry()
+names(prov) <- toupper(names(prov)); n <- names(com); names(com)[n != "geometry"] <- toupper(n[n != "geometry"])
+com <- com |> transmute(id = as.integer(PRO_COM), reg = as.integer(COD_REG), sigla = prov$SIGLA[match(COD_PROV, prov$COD_PROV)])
+com <- ms_simplify(com, keep = 0.14, keep_shapes = TRUE)
+reg <- ms_dissolve(com, field = "reg")
+d <- read.csv("dati/alluvioni_reddito_comuni.csv", fileEncoding = "UTF-8")
+stopifnot(all(com$id %in% d$pro_com_2026), !anyNA(com$sigla))
+
+x0 <- floor(st_bbox(com)[["xmin"]] / 100); y1 <- ceiling(st_bbox(com)[["ymax"]] / 100)
+anelli <- function(g) {
+  p <- if (inherits(g, "MULTIPOLYGON")) unlist(unclass(g), recursive = FALSE) else unclass(g)
+  lapply(p, function(m) {
+    q <- cbind(round(m[, 1] / 100) - x0, y1 - round(m[, 2] / 100))
+    q <- q[c(TRUE, rowSums(abs(diff(q))) > 0), , drop = FALSE]
+    if (nrow(q) < 4) q <- cbind(round(m[, 1] / 100, 1) - x0, y1 - round(m[, 2] / 100, 1)) # isolotti
+    as.vector(t(rbind(q[1, ], diff(q)))) |> round(1)                                    # primo punto, poi differenze
+  })
+}
+i <- match(com$id, d$pro_com_2026)
+out <- list(
+  w = ceiling(st_bbox(com)[["xmax"]] / 100) - x0, h = y1 - floor(st_bbox(com)[["ymin"]] / 100),
+  comuni = lapply(seq_len(nrow(com)), function(k) { r <- d[i[k], ]
+    list(n = r$comune_2026, p = com$sigla[k], y = r$reddito_medio,
+         a = c(round(r$q_p2, 2), r$pop_idr_p2), f = c(round(r$q_fr, 2), r$popfr_p3p4), g = anelli(st_geometry(com)[[k]])) }),
+  regioni = lapply(st_geometry(reg), anelli))
+write(toJSON(out, auto_unbox = TRUE, digits = 4), "docs/mappa.json")
+cat("comuni:", length(out$comuni), " KB:", round(file.size("docs/mappa.json") / 1024), "\n")
