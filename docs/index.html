@@ -186,7 +186,7 @@ $('#cerca').addEventListener('input', e => {
   limita(); scelto = null; scegli(c); e.target.blur();
 });
 
-fetch('mappa.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+fetch('mappa.json?v=b000673c').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
   for (const c of d.comuni) { c.b = [1e9, 1e9, -1e9, -1e9]; c.path = percorso(c.g, c.b); delete c.g; }
   d.reg = d.regioni.map(g => percorso(g)); D = d;
   $('#elenco').append(...d.comuni.map(c => new Option(`${c.n} (${c.p})`)).sort((a, b) => a.value.localeCompare(b.value, 'it')));

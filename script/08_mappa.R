@@ -37,3 +37,8 @@ out <- list(
   fasce = fasce, regioni = lapply(st_geometry(reg), anelli))
 write(toJSON(out, auto_unbox = TRUE, digits = 4), "docs/mappa.json")
 cat("comuni:", length(out$comuni), " KB:", round(file.size("docs/mappa.json") / 1024), "\n")
+# versione dei dati nell'indirizzo: cosi' il browser non usa un mappa.json vecchio con la pagina nuova
+v <- substr(tools::md5sum("docs/mappa.json"), 1, 8)
+h <- readLines("docs/index.html", encoding = "UTF-8")
+h <- sub("mappa\\.json\\?v=[0-9a-f]+", paste0("mappa.json?v=", v), h)
+writeLines(h, "docs/index.html", useBytes = TRUE)
