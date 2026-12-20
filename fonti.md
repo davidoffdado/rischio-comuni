@@ -136,3 +136,13 @@ Regole utili:
 - Raccordo dei codici dei comuni: l'elenco delle variazioni (soppressioni, fusioni) si esporta da SITUAS (situas.istat.it, sezione Variazioni), anche questo solo dal browser.
 
 Fonti delle verifiche: surfobs.climate.copernicus.eu; meetingorganizer.copernicus.org/EGU26/EGU26-5719; drought.emergency.copernicus.eu (factsheet CDI v4); ilfoglietto.it e ingenio-web.it su MPS19 e nuova mappa INGV; isprambiente.gov.it (coste, ReNDiS, rapporto dissesto 2024); protezionecivile.gov.it; ec.europa.eu/eurostat/web/gisco (population grids); istat.it (IDISE 2021 e 2023, "Le misure della vulnerabilità", sezioni di censimento 2023).
+
+## Omogeneità delle mappe delle alluvioni (verifica del 20 dicembre 2026)
+
+Fonte: [Rapporto ISPRA 353/2021](https://www.isprambiente.gov.it/files2021/pubblicazioni/rapporti/rapporto_alluvioni_ispra_353_16_11_2021_rev2.pdf), mosaicatura 2020, la stessa usata nel rapporto 2024 (415/2025).
+
+- I metodi cambiano tra i distretti e anche dentro il bacino del Po: modelli idraulici soprattutto sul reticolo principale, metodo morfologico o storico-inventariale altrove (par. 7).
+- In parte della Campania (Sinistra Sele) il reticolo secondario è "sovente non indagato".
+- Trentino-Alto Adige: fornito uno scenario unico, quindi P1, P2 e P3 non sono confrontabili con le altre regioni.
+- Emilia-Romagna: 62,5% dei residenti in area P2; in provincia di Ferrara i comuni sono quasi interamente in area allagabile (P2 e P1).
+- L'aggiornamento delle mappe era previsto per il 2026: controllare se è uscito prima di pubblicare.
